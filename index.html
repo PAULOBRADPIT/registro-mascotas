@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Registro Civil de Mascotas</title>
+  <!-- Axios desde CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    body { font-family: Arial; margin: 20px; }
+    section { border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; }
+    ul { list-style: none; padding: 0; }
+    li { background: #f9f9f9; margin: 5px 0; padding: 8px; }
+    .error { color: red; }
+    button { margin: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Registro Civil de Mascotas</h1>
+
+  <!-- LISTAR TODAS -->
+  <section>
+    <h2>Listar todas las mascotas</h2>
+    <button id="btnTodas">Cargar todas</button>
+    <ul id="listaTodas"></ul>
+  </section>
+
+  <!-- BUSCAR POR NOMBRE -->
+  <section>
+    <h2>Buscar mascota por nombre</h2>
+    <input id="buscarNombre" placeholder="Nombre de la mascota" />
+    <button id="btnBuscarNombre">Buscar</button>
+    <ul id="listaNombre"></ul>
+  </section>
+
+  <!-- BUSCAR POR RUT -->
+  <section>
+    <h2>Buscar mascotas por RUT del dueño</h2>
+    <input id="buscarRut" placeholder="RUT (ej: 11.111.111-1)" />
+    <button id="btnBuscarRut">Buscar</button>
+    <ul id="listaRut"></ul>
+  </section>
+
+  <!-- REGISTRAR NUEVA MASCOTA -->
+  <section>
+    <h2>Registrar nueva mascota</h2>
+    <form id="formAgregar">
+      <input name="nombre" placeholder="Nombre mascota" required />
+      <input name="rut" placeholder="RUT dueño" required />
+      <button type="submit">Registrar</button>
+    </form>
+    <p id="mensajeAgregar"></p>
+  </section>
+
+  <!-- ELIMINAR POR NOMBRE -->
+  <section>
+    <h2>Eliminar mascota por nombre</h2>
+    <input id="eliminarNombre" placeholder="Nombre exacto" />
+    <button id="btnEliminarNombre">Eliminar</button>
+    <p id="mensajeEliminarNombre"></p>
+  </section>
+
+  <!-- ELIMINAR POR RUT -->
+  <section>
+    <h2>Eliminar todas las mascotas de un RUT</h2>
+    <input id="eliminarRut" placeholder="RUT dueño" />
+    <button id="btnEliminarRut">Eliminar</button>
+    <p id="mensajeEliminarRut"></p>
+  </section>
+
+  <script>
+    const API = 'http://localhost:3000/mascotas';
+
+    // Función para mostrar errores de Axios
+    function manejarError(error, elementoId) {
+      const el = document.getElementById(elementoId);
+      if (error.response) {
+        el.textContent = error.response.data.error || 'Error del servidor';
+      } else if (error.request) {
+        el.textContent = 'No se pudo conectar con el servidor.';
+      } else {
+        el.textContent = 'Error: ' + error.message;
+      }
+    }
+
+    // LISTAR TODAS
+    document.getElementById('btnTodas').onclick = async () => {
+      const lista = document.getElementById('listaTodas');
+      lista.innerHTML = '<li>Cargando...</li>';
+      try {
+        const res = await axios.get(API);
+        const data = res.data;
+        if (data.length === 0) {
+          lista.innerHTML = '<li>No hay mascotas registradas.</li>';
+          return;
+        }
+        lista.innerHTML = data.map(m => `<li>${m.nombre} — Dueño RUT: ${m.rut}</li>`).join('');
+      } catch (error) {
+        manejarError(error, 'listaTodas');
+        if (!error.response && !error.request) lista.innerHTML = '';
+      }
+    };
+
+    // BUSCAR POR NOMBRE
+    document.getElementById('btnBuscarNombre').onclick = async () => {
+      const nombre = document.getElementById('buscarNombre').value.trim();
+      const lista = document.getElementById('listaNombre');
+      lista.innerHTML = '';
+      if (!nombre) {
+        lista.innerHTML = '<li class="error">Ingrese un nombre.</li>';
+        return;
+      }
+      try {
+        const res = await axios.get(`${API}/nombre/${encodeURIComponent(nombre)}`);
+        const data = res.data;
+        lista.innerHTML = data.map(m => `<li>${m.nombre} — Dueño RUT: ${m.rut}</li>`).join('');
+      } catch (error) {
+        manejarError(error, 'listaNombre');
+        if (!error.response && !error.request) lista.innerHTML = '';
+      }
+    };
+
+    // BUSCAR POR RUT
+    document.getElementById('btnBuscarRut').onclick = async () => {
+      const rut = document.getElementById('buscarRut').value.trim();
+      const lista = document.getElementById('listaRut');
+      lista.innerHTML = '';
+      if (!rut) {
+        lista.innerHTML = '<li class="error">Ingrese un RUT.</li>';
+        return;
+      }
+      try {
+        const res = await axios.get(`${API}/rut/${rut}`);
+        const data = res.data;
+        lista.innerHTML = data.map(m => `<li>${m.nombre}</li>`).join('');
+      } catch (error) {
+        manejarError(error, 'listaRut');
+        if (!error.response && !error.request) lista.innerHTML = '';
+      }
+    };
+
+    // REGISTRAR NUEVA MASCOTA (POST)
+    document.getElementById('formAgregar').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = { nombre: fd.get('nombre'), rut: fd.get('rut') };
+      const mensaje = document.getElementById('mensajeAgregar');
+      try {
+        const res = await axios.post(API, body);
+        mensaje.textContent = res.data.mensaje || 'Registrada exitosamente.';
+        mensaje.className = '';
+        e.target.reset();
+      } catch (error) {
+        mensaje.className = 'error';
+        manejarError(error, 'mensajeAgregar');
+      }
+    };
+
+    // ELIMINAR POR NOMBRE
+    document.getElementById('btnEliminarNombre').onclick = async () => {
+      const nombre = document.getElementById('eliminarNombre').value.trim();
+      const mensaje = document.getElementById('mensajeEliminarNombre');
+      mensaje.textContent = '';
+      if (!nombre) {
+        mensaje.textContent = 'Ingrese un nombre.';
+        mensaje.className = 'error';
+        return;
+      }
+      try {
+        const res = await axios.delete(`${API}/nombre/${encodeURIComponent(nombre)}`);
+        mensaje.textContent = res.data.mensaje || 'Eliminada correctamente.';
+        mensaje.className = '';
+      } catch (error) {
+        mensaje.className = 'error';
+        manejarError(error, 'mensajeEliminarNombre');
+      }
+    };
+
+    // ELIMINAR POR RUT
+    document.getElementById('btnEliminarRut').onclick = async () => {
+      const rut = document.getElementById('eliminarRut').value.trim();
+      const mensaje = document.getElementById('mensajeEliminarRut');
+      mensaje.textContent = '';
+      if (!rut) {
+        mensaje.textContent = 'Ingrese un RUT.';
+        mensaje.className = 'error';
+        return;
+      }
+      try {
+        const res = await axios.delete(`${API}/rut/${rut}`);
+        mensaje.textContent = res.data.mensaje || 'Eliminadas correctamente.';
+        mensaje.className = '';
+      } catch (error) {
+        mensaje.className = 'error';
+        manejarError(error, 'mensajeEliminarRut');
+      }
+    };
+  </script>
+</body>
+</html>
